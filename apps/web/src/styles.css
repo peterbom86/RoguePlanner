@@ -1,0 +1,400 @@
+/*
+ * Mobile-first, hand-written CSS. The app is a handful of cards on a phone, so a
+ * framework would be more weight than help.
+ */
+
+:root {
+  --ink: #0f172a;
+  --surface: #ffffff;
+  --surface-sunken: #f1f5f9;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --accent: #0284c7;
+  --accent-contrast: #ffffff;
+  --success: #047857;
+  --success-surface: #ecfdf5;
+  --warning: #b45309;
+  --warning-surface: #fffbeb;
+  --radius: 14px;
+  --radius-lg: 20px;
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #16202f;
+    --surface-sunken: #0f172a;
+    --border: #2b3a4f;
+    --text: #e8eef6;
+    --text-muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-contrast: #06283d;
+    --success: #6ee7b7;
+    --success-surface: #08312a;
+    --warning: #fcd34d;
+    --warning-surface: #33260a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Installed on iOS, the app draws under the notch and home indicator. */
+.shell {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 1rem) 1rem
+    calc(env(safe-area-inset-bottom) + 2rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.brand {
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.user {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.avatar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface-sunken);
+}
+
+.avatar-fallback {
+  display: inline-grid;
+  place-items: center;
+  font-weight: 650;
+  color: var(--accent-contrast);
+  background: var(--accent);
+}
+
+.avatar-large {
+  width: 3.5rem;
+  height: 3.5rem;
+  font-size: 1.5rem;
+}
+
+/* ---------------------------------------------------------------- cards --- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+}
+
+.card h2 {
+  margin: 0.15rem 0 0.5rem;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+
+.card p {
+  margin: 0.4rem 0;
+}
+
+.card-instruction {
+  border-style: dashed;
+}
+
+.card-match {
+  text-align: center;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.lede {
+  color: var(--text-muted);
+  max-width: 26rem;
+}
+
+.opponent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0.25rem;
+}
+
+.opponent h2 {
+  margin: 0;
+}
+
+.match-time {
+  font-size: 2rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  margin: 0.25rem 0 0.5rem;
+}
+
+/* -------------------------------------------------------------- buttons --- */
+
+.button {
+  font: inherit;
+  font-weight: 550;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0.8rem 1rem;
+  cursor: pointer;
+  /* Comfortably tappable on a phone. */
+  min-height: 2.9rem;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.button-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  width: 100%;
+}
+
+.button-link {
+  font: inherit;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0.25rem;
+}
+
+.choice-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin: 0.9rem 0 0.25rem;
+}
+
+.button-choice.is-selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.login {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 2.5rem 0 1rem;
+}
+
+.login h1 {
+  margin: 0.5rem 0 0;
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+}
+
+.login-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 100%;
+  margin-top: 1rem;
+}
+
+.button-provider {
+  width: 100%;
+}
+
+.button-google.is-selected,
+.button-facebook.is-selected {
+  border-color: var(--accent);
+}
+
+/* The mark from the app icon, rebuilt in CSS for the login screen. */
+.mark {
+  display: inline-flex;
+  align-items: center;
+  background: var(--ink);
+  border-radius: 18px;
+  padding: 0.9rem 1rem;
+}
+
+.mark-disc {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+}
+
+.mark-disc-light {
+  background: #f8fafc;
+}
+
+.mark-disc-accent {
+  background: #38bdf8;
+}
+
+.mark-bar {
+  width: 0.9rem;
+  height: 0.25rem;
+  background: #38bdf8;
+}
+
+/* ---------------------------------------------------------------- slots --- */
+
+.slots {
+  margin-top: 1rem;
+}
+
+.slots-label {
+  font-weight: 550;
+  margin-bottom: 0.5rem;
+}
+
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr));
+  gap: 0.5rem;
+}
+
+.slot {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 0.7rem 0.25rem;
+  min-height: 2.9rem;
+  cursor: pointer;
+}
+
+.slot.is-selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 650;
+}
+
+.slot:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* -------------------------------------------------------------- notices --- */
+
+.notice {
+  margin: 0.9rem 0 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  font-size: 0.95rem;
+}
+
+.notice-success {
+  background: var(--success-surface);
+  color: var(--success);
+}
+
+.notice-warning {
+  background: var(--warning-surface);
+  color: var(--warning);
+}
+
+/* ----------------------------------------------------------------- list --- */
+
+.list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.list li:first-child {
+  border-top: 0;
+}
+
+.list-date {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 4.5rem;
+}
+
+.list-main {
+  flex: 1;
+}
+
+.list-meta {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.footer {
+  padding-top: 0.5rem;
+}
+
+.footer p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+ol {
+  padding-left: 1.25rem;
+}
+
+ol li {
+  margin: 0.35rem 0;
+}

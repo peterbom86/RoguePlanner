@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable", "WebWorker"],
+    "jsx": "react-jsx",
+    // Imports carry explicit extensions, which pairs with verbatimModuleSyntax
+    // and keeps the module graph unambiguous.
+    "allowImportingTsExtensions": true,
+    "types": ["vite/client", "vite-plugin-pwa/client"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"],
+  // Checked separately by tsconfig.sw.json, under the worker lib.
+  "exclude": ["src/sw.ts"]
+}

@@ -1,0 +1,13 @@
+{
+  // The service worker runs in a worker global, not the page. Checking it with
+  // the DOM lib loaded gives the wrong Notification types — DOM's
+  // NotificationOptions has no `actions`, while the worker's does.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2023", "WebWorker"],
+    "allowImportingTsExtensions": true,
+    "types": []
+  },
+  "include": ["src/sw.ts"]
+}

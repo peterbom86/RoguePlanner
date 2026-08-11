@@ -1,0 +1,317 @@
+// RoguePlanner — weekly 1-on-1 matchmaking.
+//
+// Two groups of models live here. The first four (user/session/account/
+// verification) are Better Auth's own tables; their field names are dictated by
+// the library and must not be renamed. Everything after that is application
+// domain.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// Prisma 7 no longer accepts a connection URL here. Migrate reads it from
+// prisma.config.ts; the client gets it through the pg driver adapter in db.ts.
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Better Auth tables
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  /// Cleared when someone leaves the group: they keep their history but stop
+  /// receiving invitations and are excluded from matching.
+  active Boolean @default(true)
+
+  sessions          Session[]
+  accounts          Account[]
+  signups           Signup[]
+  pushSubscriptions PushSubscription[]
+  notifications     NotificationLog[]
+  matchesAsA        Match[]            @relation("MatchPlayerA")
+  matchesAsB        Match[]            @relation("MatchPlayerB")
+  byes              Bye[]
+  pairStatsAsA      PairStat[]         @relation("PairStatPlayerA")
+  pairStatsAsB      PairStat[]         @relation("PairStatPlayerB")
+
+  @@index([active])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// Domain
+// ---------------------------------------------------------------------------
+
+enum GameDayStatus {
+  open
+  locked
+  matched
+  cancelled
+}
+
+/// One Wednesday. Created by the Monday job, locked and matched by the Tuesday
+/// job.
+model GameDay {
+  id String @id @default(cuid())
+
+  /// The Wednesday itself. A calendar date, not an instant — it does not shift
+  /// with timezones.
+  playDate DateTime @db.Date
+
+  status GameDayStatus @default(open)
+
+  /// Answers submitted after this instant are rejected.
+  respondDeadline DateTime
+
+  matchedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  signups       Signup[]
+  matches       Match[]
+  byes          Bye[]
+  matchingRuns  MatchingRun[]
+  notifications NotificationLog[]
+
+  /// One game day per date — this is what makes the Monday job safe to re-run.
+  @@unique([playDate])
+  @@index([status])
+  @@map("game_day")
+}
+
+/// A player's answer to the Monday invitation.
+model Signup {
+  id        String @id @default(cuid())
+  gameDayId String
+  userId    String
+
+  attending Boolean
+
+  /// Minutes since midnight, club timezone. Null when not attending.
+  arrivalSlot Int?
+
+  /// Where the answer came from — the app, or a notification quick-action.
+  source String @default("app")
+
+  respondedAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  gameDay GameDay @relation(fields: [gameDayId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// One answer per player per game day. Lets the answer endpoint be a plain
+  /// upsert, so a double tap or a retried request cannot create duplicates.
+  @@unique([gameDayId, userId])
+  @@index([gameDayId, attending])
+  @@map("signup")
+}
+
+/// A pairing produced by the matching engine.
+model Match {
+  id        String @id @default(cuid())
+  gameDayId String
+
+  playerAId String
+  playerBId String
+
+  /// When the pair should play: the later of the two arrival slots.
+  scheduledSlot Int
+
+  /// How many times these two had met before this game day, for display.
+  previousMeetings Int @default(0)
+
+  /// The pair's contribution to the objective, kept for later analysis.
+  cost Float @default(0)
+
+  createdAt DateTime @default(now())
+
+  gameDay GameDay @relation(fields: [gameDayId], references: [id], onDelete: Cascade)
+  playerA User    @relation("MatchPlayerA", fields: [playerAId], references: [id], onDelete: Cascade)
+  playerB User    @relation("MatchPlayerB", fields: [playerBId], references: [id], onDelete: Cascade)
+
+  /// A player can hold at most one A-slot and one B-slot per game day. Combined
+  /// with writing a whole game day's matches in one transaction, that keeps
+  /// anyone from ending up with two opponents.
+  @@unique([gameDayId, playerAId])
+  @@unique([gameDayId, playerBId])
+  @@index([gameDayId])
+  @@index([playerAId])
+  @@index([playerBId])
+  @@map("match")
+}
+
+/// Records that a player sat a round out because the attendee count was odd.
+/// Feeds the fairness term that spreads byes around the group.
+model Bye {
+  id        String   @id @default(cuid())
+  gameDayId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  gameDay GameDay @relation(fields: [gameDayId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// At most one bye per game day, enforced by the database rather than trusted.
+  @@unique([gameDayId])
+  @@index([userId])
+  @@map("bye")
+}
+
+/// Denormalised head-to-head tally. The matching engine reads the raw match
+/// history (it needs the dates for recency weighting); this exists so the app
+/// can show "you have played Anders 4 times" without scanning.
+model PairStat {
+  id String @id @default(cuid())
+
+  /// Always the lexicographically smaller of the two ids, so a pair has exactly
+  /// one row regardless of which side each player was on.
+  playerAId String
+  playerBId String
+
+  timesPlayed  Int       @default(0)
+  lastPlayedOn DateTime? @db.Date
+  updatedAt    DateTime  @updatedAt
+
+  playerA User @relation("PairStatPlayerA", fields: [playerAId], references: [id], onDelete: Cascade)
+  playerB User @relation("PairStatPlayerB", fields: [playerBId], references: [id], onDelete: Cascade)
+
+  @@unique([playerAId, playerBId])
+  @@index([playerBId])
+  @@map("pair_stat")
+}
+
+/// A browser push endpoint. One row per device/browser, so a player can have
+/// several.
+model PushSubscription {
+  id       String @id @default(cuid())
+  userId   String
+  endpoint String @unique
+  p256dh   String
+  auth     String
+
+  userAgent String?
+
+  createdAt     DateTime  @default(now())
+  lastSuccessAt DateTime?
+
+  /// Consecutive delivery failures. Rows are deleted outright on a 404/410 from
+  /// the push service; this catches the slower kinds of rot.
+  failureCount Int @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscription")
+}
+
+/// Audit trail and idempotency guard for outgoing notifications.
+model NotificationLog {
+  id        String  @id @default(cuid())
+  userId    String
+  gameDayId String?
+  type      String
+
+  /// Uniqueness key that makes sending idempotent. Includes the game day, the
+  /// notification type and, where a type may legitimately repeat, a round
+  /// number — so a retried job re-sends nothing.
+  dedupeKey String @unique
+
+  sentAt DateTime @default(now())
+
+  /// How many of the user's subscriptions accepted / rejected the push.
+  delivered Int @default(0)
+  failed    Int @default(0)
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameDay GameDay? @relation(fields: [gameDayId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([gameDayId, type])
+  @@map("notification_log")
+}
+
+/// One execution of the matching engine, kept so a pairing can be explained and
+/// reproduced after the fact.
+model MatchingRun {
+  id        String @id @default(cuid())
+  gameDayId String
+
+  algoVersion String
+  solver      String
+  attendees   Int
+  pairs       Int
+  totalCost   Float
+  pairsExceedingTimeLimit Int @default(0)
+  seed        Int
+
+  /// The full engine config used, so a changed default cannot silently
+  /// invalidate the record.
+  config Json
+
+  createdAt DateTime @default(now())
+
+  gameDay GameDay @relation(fields: [gameDayId], references: [id], onDelete: Cascade)
+
+  @@index([gameDayId])
+  @@map("matching_run")
+}

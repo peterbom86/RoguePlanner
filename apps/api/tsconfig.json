@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2023"],
+    "types": ["node", "vitest/globals"],
+    // Prisma 7's generated client imports its own files with explicit .ts
+    // extensions, so importing it requires this.
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src/**/*.ts", "prisma.config.ts"],
+  "exclude": ["src/generated/**"]
+}

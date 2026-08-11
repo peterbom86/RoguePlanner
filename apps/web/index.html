@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- viewport-fit=cover plus the safe-area insets in CSS keeps the layout
+         clear of the iPhone notch and home indicator when installed. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="description" content="Ugentlig kampfordeling — svar mandag, spil onsdag." />
+
+    <title>RoguePlanner</title>
+
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <!-- iOS ignores the web manifest's icons for the home screen. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="RoguePlanner" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
