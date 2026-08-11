@@ -181,18 +181,130 @@ throwaway database when running them.
 
 ## Deployment
 
-Run as a single container with a managed Postgres. Not serverless — the scheduler
-needs a process that stays alive.
+You need exactly two things: **one Node process that stays running**, and **a
+PostgreSQL database**. There is no separate auth service, no Supabase or Firebase
+project, no queue server — users, sessions, sign-ups and the job schedule all live
+in your own Postgres.
+
+The repository ships a `Dockerfile` that builds the web app and serves it from the
+API on one origin, and a `docker-entrypoint.sh` that applies migrations before
+starting. Any host that runs a container works.
+
+### Two things that will bite you
+
+**It must not be serverless, and it must not sleep.** The whole app hinges on a
+cron firing at Monday 08:00. A platform that spins your service down when idle —
+Render's free web services, Fly's default `auto_stop_machines`, anything
+scale-to-zero — will simply not send the invitation. The included `fly.toml` sets
+`min_machines_running = 1` for exactly this reason. Verify after deploying that
+your host keeps the process alive between requests.
+
+**HTTPS is required.** Service workers and web push do not work over plain HTTP
+(localhost is the only exception). Every host below gives you an HTTPS subdomain
+for free, which is enough — a custom domain is optional.
+
+### Railway (easiest)
+
+1. **New Project → Deploy from GitHub repo**, and pick this repository. Railway
+   detects the `Dockerfile`.
+2. **Add a database**: *New → Database → PostgreSQL*, in the same project.
+3. On the app service, set the variables below. For the database, reference
+   Railway's own variable rather than pasting a URL:
+   `DATABASE_URL=${{Postgres.DATABASE_URL}}`
+4. Under the service's **Networking** settings, generate a domain. You now have
+   an HTTPS URL.
+5. Set `APP_BASE_URL` to that URL and redeploy, then register the OAuth redirect
+   URIs (below) with Google and Facebook.
+
+Migrations run automatically on each deploy via the entrypoint.
+
+### Fly.io
 
 ```bash
-pnpm build
-SERVE_WEB=true pnpm --filter @rogueplanner/api start
+fly launch --no-deploy          # reads fly.toml; pick a name and region
+fly postgres create             # or bring your own
+fly postgres attach <db-name>   # sets DATABASE_URL as a secret
+
+fly secrets set \
+  BETTER_AUTH_SECRET="$(openssl rand -base64 32)" \
+  APP_BASE_URL="https://<your-app>.fly.dev" \
+  VAPID_PUBLIC_KEY="…" VAPID_PRIVATE_KEY="…" \
+  VAPID_SUBJECT="mailto:you@example.com" \
+  GOOGLE_CLIENT_ID="…" GOOGLE_CLIENT_SECRET="…"
+
+fly deploy
 ```
 
-Set `APP_BASE_URL` to the public origin, run `db:deploy` to apply migrations, and
-put the process behind TLS (`trustProxy` is already on, so forwarded headers are
-respected). If you scale to more than one replica, set `DISABLE_SCHEDULER=true` on
-the extras — though pg-boss would keep jobs from running twice regardless.
+### Environment variables to set
+
+| Variable | Notes |
+| --- | --- |
+| `DATABASE_URL` | From your host's Postgres. See the pooling note below. |
+| `BETTER_AUTH_SECRET` | `openssl rand -base64 32`. Changing it signs everyone out. |
+| `APP_BASE_URL` | The public HTTPS origin, no trailing slash. Must match reality — OAuth redirects and notification links are built from it. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | `pnpm vapid:generate`. Changing these silently stops notifications for everyone until they re-subscribe. |
+| `VAPID_SUBJECT` | `mailto:` address the push services can reach you on. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | At least one provider is required. |
+| `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET` | Optional; needs App Review to work for other people. |
+| `ADMIN_EMAILS` | Your address, so you can trigger jobs manually. |
+| `SERVE_WEB` | Already `true` in the Dockerfile. |
+
+`CLUB_TIMEZONE`, the slot grid and the matching weights all have sensible
+defaults; set them only if you want to change the schedule or the tuning.
+
+### OAuth redirect URIs
+
+Register these with each provider, using your real origin:
+
+```
+https://your-app.example.com/api/auth/callback/google
+https://your-app.example.com/api/auth/callback/facebook
+```
+
+For local development the same applies with `http://localhost:5173`.
+
+### A note on connection pooling
+
+pg-boss relies on session-level Postgres features (advisory locks, `LISTEN`/
+`NOTIFY`). Those do **not** survive a transaction-mode pooler.
+
+If you use Supabase purely as a hosted Postgres, use the **direct connection**
+(port 5432) or the session pooler — not the transaction pooler on port 6543, where
+the scheduler will misbehave in ways that are unpleasant to debug. The same
+applies to PgBouncer in transaction mode generally. Railway's and Fly's Postgres
+give you a direct connection by default, so this only matters if you deliberately
+put a pooler in front.
+
+### Running it without Docker
+
+```bash
+pnpm install
+pnpm --filter @rogueplanner/api db:generate
+pnpm --filter @rogueplanner/web build
+pnpm --filter @rogueplanner/api db:deploy
+SERVE_WEB=true NODE_ENV=production pnpm --filter @rogueplanner/api start
+```
+
+`trustProxy` is already on, so put it behind any TLS-terminating reverse proxy and
+forwarded headers are respected.
+
+### More than one replica
+
+pg-boss locks jobs in the database, so duplicates are prevented regardless. If you
+still want the schedule owned by one process, set `DISABLE_SCHEDULER=true` on the
+extra replicas.
+
+### First run
+
+Nothing exists until the Monday job runs. To avoid waiting for Monday, sign in,
+add your address to `ADMIN_EMAILS`, and:
+
+```bash
+curl -X POST https://your-app.example.com/api/admin/run-invite \
+  -H "cookie: <your session cookie>"
+```
+
+That creates the coming Wednesday and sends the invitations immediately.
 
 ## Admin
 
